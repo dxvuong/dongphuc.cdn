@@ -1,0 +1,52 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # CDN: không bao giờ chạy script trong thư mục chứa file upload (chỉ index.php của Laravel được chạy)
+    RewriteCond %{REQUEST_URI} !^/index\.php$ [NC]
+    RewriteRule \.(php[0-9]?|phtml|phar|pht|phps|pgif|inc|shtml|cgi|pl|py|sh|bash|asp|aspx|jsp|jspx)(/|$) - [F,NC,L]
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# CDN: cache trình duyệt cho hình / file tĩnh
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/gif "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType application/pdf "access plus 7 days"
+</IfModule>
+
+# CDN: cho phép web chính dùng hình trong canvas / fetch (vd crop, AI tìm hình)
+<IfModule mod_headers.c>
+    <FilesMatch "\.(jpe?g|png|webp|gif|svg|bmp)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+    # SVG/HTML upload không được chạy script trong domain CDN
+    <FilesMatch "\.(svg|html?|xml)$">
+        Header set Content-Security-Policy "script-src 'none'"
+    </FilesMatch>
+</IfModule>

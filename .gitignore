@@ -1,0 +1,36 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+.phpactor.json
+.phpunit.result.cache
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.phpunit.cache
+/.vscode
+/.zed
+/auth.json
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+_ide_helper.php
+Homestead.json
+Homestead.yaml
+Thumbs.db
+
+# ===== CDN: thư mục chứa hình / file upload, không đưa lên git =====
+# (khớp với CDN_ALLOWED_DIRS trong .env; thêm thư mục mới thì bổ sung ở đây)
+/public/images/
+/public/uploads/
+/public/download/
+# File upload chia nhỏ đang dở dang
+/storage/app/chunks/*
+!/storage/app/chunks/.gitignore
