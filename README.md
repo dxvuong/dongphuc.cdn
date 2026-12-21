@@ -215,5 +215,7 @@ php artisan cdn:admin admin@tenmien.com --name="Admin"
 | Log `/admin/logs` | Xem log Laravel theo file, lọc theo mức (error, warning…), tìm nội dung, xem stack trace, tải hoặc xóa file log |
 | Tài liệu API `/admin/api` | Mô tả từng API, ví dụ `curl`, trạng thái cấu hình (API key, secret, CORS) và danh sách route thực tế |
 
+Log ghi mỗi ngày 1 file (`storage/logs/laravel-YYYY-MM-DD.log`) và chỉ giữ 10 ngày gần nhất. Đổi số ngày bằng `LOG_DAILY_DAYS` trong `.env`.
+
 Đăng nhập sai 5 lần sẽ bị khóa 5 phút theo email + IP.
 Khi thêm/sửa API, cập nhật phần mô tả trong `app/Support/ApiDocs.php`.
