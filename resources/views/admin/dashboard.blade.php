@@ -23,6 +23,9 @@
             <div class="label">File đã ghi nhận</div>
             <div class="value">{{ $stats ? number_format($stats['count'], 0, ',', '.') : '—' }}</div>
             <div class="sub">Tổng {{ $stats ? Format::bytes($stats['size']) : '—' }} (bảng cdn_files)</div>
+            @if ($stats && $stats['deleted'] > 0)
+                <div class="sub">Web chính đã xoá: {{ number_format($stats['deleted'], 0, ',', '.') }} file · {{ Format::bytes($stats['deleted_size']) }}</div>
+            @endif
         </div>
         <div class="stat">
             <div class="label">Upload hôm nay</div>
@@ -68,7 +71,7 @@
                 <tbody>
                 @foreach ($recent as $f)
                     <tr>
-                        <td class="break"><a href="{{ $store->url($f->path) }}" target="_blank" rel="noopener">{{ $f->path }}</a></td>
+                        <td class="break"><a href="{{ $store->url($f->path) }}" target="_blank" rel="noopener">{{ $f->path }}</a> @if ((int) $f->del === 1) <span class="badge lv-error" title="Web chính đã xoá {{ $f->deleted_at?->format('d/m/Y H:i') }}">Đã xoá</span>@endif</td>
                         <td class="break muted">{{ $f->original_name }}</td>
                         <td class="num">{{ Format::bytes($f->size) }}</td>
                         <td class="muted nowrap">{{ $f->uploaded_by }}</td>

@@ -26,6 +26,7 @@ Route::middleware('cdn.auth')->group(function () {
         Route::get('list', [FileController::class, 'list']);
         Route::get('download', [FileController::class, 'download']);
         Route::post('delete', [FileController::class, 'delete']);
+        Route::post('mark-deleted', [FileController::class, 'markDeleted']);
         Route::post('delete-dir', [FileController::class, 'deleteDir']);
         Route::post('move', [FileController::class, 'move']);
         Route::post('copy', [FileController::class, 'copy']);

@@ -21,9 +21,11 @@ class DashboardController extends Controller
 
         try {
             $stats = [
-                'count' => CdnFile::query()->count(),
-                'size' => (int) CdnFile::query()->sum('size'),
-                'today' => CdnFile::query()->where('updated_at', '>=', today())->count(),
+                'count' => CdnFile::query()->where('del', 0)->count(),
+                'size' => (int) CdnFile::query()->where('del', 0)->sum('size'),
+                'today' => CdnFile::query()->where('del', 0)->where('updated_at', '>=', today())->count(),
+                'deleted' => CdnFile::query()->where('del', 1)->count(),
+                'deleted_size' => (int) CdnFile::query()->where('del', 1)->sum('size'),
             ];
             $recent = CdnFile::query()->latest('updated_at')->limit(15)->get();
         } catch (Throwable $e) {

@@ -10,11 +10,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CdnFile extends Model
 {
-    protected $fillable = ['path_hash', 'path', 'size', 'mime', 'original_name', 'uploaded_by'];
+    protected $fillable = ['path_hash', 'path', 'size', 'mime', 'original_name', 'uploaded_by', 'del', 'deleted_at'];
 
     protected function casts(): array
     {
-        return ['size' => 'integer'];
+        return ['size' => 'integer', 'del' => 'integer', 'deleted_at' => 'datetime'];
     }
 
     public static function hashPath(string $path): string

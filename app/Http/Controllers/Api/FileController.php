@@ -91,6 +91,28 @@ class FileController extends ApiController
         return $this->ok(['deleted' => $deleted]);
     }
 
+    /**
+     * POST /api/files/mark-deleted  path=...  hoặc  paths[]=...
+     * Web chính đã xoá file => đánh dấu del = 1 trong cdn_files, KHÔNG xoá file thật.
+     * Trả về { "images/a.jpg": true, ... } (false = không tìm thấy bản ghi lẫn file).
+     */
+    public function markDeleted(Request $request): JsonResponse
+    {
+        $paths = $request->filled('paths') ? (array) $request->input('paths') : [$request->input('path')];
+
+        $checked = [];
+        foreach ($paths as $i => $raw) {
+            $checked[] = CdnPath::file($raw, "paths.$i");
+        }
+
+        $result = [];
+        foreach ($checked as $path) {
+            $result[$path] = $this->store->markDeleted($path);
+        }
+
+        return $this->ok(['marked' => $result]);
+    }
+
     /** POST /api/files/delete-dir  dir=images/donhang/123 */
     public function deleteDir(Request $request): JsonResponse
     {

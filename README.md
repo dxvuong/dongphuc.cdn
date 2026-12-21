@@ -123,6 +123,7 @@ Response upload:
 | `GET /files/list` | `dir`, `recursive` (0/1) | Danh sách file và thư mục con |
 | `GET /files/download` | `path`, `name` (tùy chọn), `inline` (0/1) | Trả nội dung file (web chính lấy file về để xử lý) |
 | `POST /files/delete` | `path` hoặc `paths[]` | Xóa file |
+| `POST /files/mark-deleted` | `path` hoặc `paths[]` | Web chính đã xóa file: đánh dấu `del = 1` trong `cdn_files`, **không** xóa file thật |
 | `POST /files/delete-dir` | `dir` | Xóa cả thư mục. Chỉ cho phép từ 3 cấp trở lên, ví dụ `images/donhang/123` |
 | `POST /files/move` | `from`, `to`, `overwrite` | Di chuyển / đổi tên |
 | `POST /files/copy` | `from`, `to`, `overwrite` | Sao chép |

@@ -200,8 +200,44 @@ class FileStore
                 'mime' => File::mimeType($abs) ?: null,
                 'original_name' => $originalName !== null ? mb_substr($originalName, 0, 255) : null,
                 'uploaded_by' => $by !== null ? mb_substr($by, 0, 100) : null,
+                // upload lại đúng đường dẫn => file đang dùng trở lại
+                'del' => 0,
+                'deleted_at' => null,
             ]
         ));
+    }
+
+    /**
+     * Web chính đã xoá file: đánh dấu del = 1 trong cdn_files, KHÔNG xoá file thật.
+     * Chưa có bản ghi (vd file copy tay) mà file có trên ổ đĩa thì tạo bản ghi với del = 1.
+     *
+     * @return bool false nếu không tìm thấy cả bản ghi lẫn file
+     */
+    public function markDeleted(string $path): bool
+    {
+        $record = CdnFile::query()->where('path_hash', CdnFile::hashPath($path))->first();
+
+        if ($record) {
+            $record->update(['del' => 1, 'deleted_at' => now()]);
+
+            return true;
+        }
+
+        if (! $this->exists($path)) {
+            return false;
+        }
+
+        $abs = $this->absolute($path);
+        CdnFile::query()->create([
+            'path_hash' => CdnFile::hashPath($path),
+            'path' => $path,
+            'size' => (int) filesize($abs),
+            'mime' => File::mimeType($abs) ?: null,
+            'del' => 1,
+            'deleted_at' => now(),
+        ]);
+
+        return true;
     }
 
     public function forget(string $path): void

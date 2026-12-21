@@ -96,6 +96,12 @@ final class ApiDocs
                         'example' => "curl -H 'X-Api-Key: KEY' -d path=images/donhang/123/design/abc.jpg {base}/api/files/delete",
                     ],
                     [
+                        'method' => 'POST', 'uri' => '/api/files/mark-deleted',
+                        'summary' => 'Web chính đã xoá file: đánh dấu del = 1 trong bảng cdn_files, KHÔNG xoá file thật. Trả về { path: true/false }.',
+                        'params' => [['path', 'string', '1 file'], ['paths[]', 'string[]', 'Nhiều file']],
+                        'example' => "curl -H 'X-Api-Key: KEY' -d path=images/donhang/123/file-di-so-do/abc.rar {base}/api/files/mark-deleted",
+                    ],
+                    [
                         'method' => 'POST', 'uri' => '/api/files/delete-dir',
                         'summary' => 'Xóa cả thư mục. Chỉ cho phép từ 3 cấp trở lên (vd images/donhang/123).',
                         'params' => [['dir', 'string', 'Thư mục cần xóa']],
