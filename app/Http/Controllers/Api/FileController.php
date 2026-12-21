@@ -93,7 +93,7 @@ class FileController extends ApiController
 
     /**
      * POST /api/files/mark-deleted  path=...  hoặc  paths[]=...
-     * Web chính đã xoá file => đánh dấu del = 1 trong cdn_files, KHÔNG xoá file thật.
+     * Web chính đã xoá file => ghi deleted_at trong cdn_files, KHÔNG xoá file thật.
      * Trả về { "images/a.jpg": true, ... } (false = không tìm thấy bản ghi lẫn file).
      */
     public function markDeleted(Request $request): JsonResponse

@@ -103,7 +103,7 @@ final class ApiDocs
                     ],
                     [
                         'method' => 'POST', 'uri' => '/api/files/mark-deleted',
-                        'summary' => 'Web chính đã xoá file: đánh dấu del = 1 trong bảng cdn_files, KHÔNG xoá file thật. Trả về { path: true/false }.',
+                        'summary' => 'Web chính đã xoá file: ghi thời điểm xoá vào cdn_files.deleted_at, KHÔNG xoá file thật. Trả về { path: true/false }.',
                         'params' => [['path', 'string', '1 file'], ['paths[]', 'string[]', 'Nhiều file']],
                         'example' => "curl -H 'X-Api-Key: KEY' -d path=images/donhang/123/file-di-so-do/abc.rar {base}/api/files/mark-deleted",
                     ],

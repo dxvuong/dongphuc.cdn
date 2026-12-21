@@ -7,25 +7,23 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * del: 0 = đang dùng, 1 = web chính đã xoá file (record bên web chính không còn).
+     * deleted_at: NULL = đang dùng, có giá trị = thời điểm web chính đã xoá file (record bên web chính không còn).
      * File thật trên CDN vẫn giữ, chỉ đánh dấu để tra cứu / dọn dẹp sau.
      */
     public function up(): void
     {
-        if (! Schema::hasColumn('cdn_files', 'del')) {
+        if (! Schema::hasColumn('cdn_files', 'deleted_at')) {
             Schema::table('cdn_files', function (Blueprint $table) {
-                $table->tinyInteger('del')->default(0)->index()->after('uploaded_by');
-                $table->timestamp('deleted_at')->nullable()->after('del');
+                $table->timestamp('deleted_at')->nullable()->index()->after('uploaded_by');
             });
         }
     }
 
     public function down(): void
     {
-        if (Schema::hasColumn('cdn_files', 'del')) {
+        if (Schema::hasColumn('cdn_files', 'deleted_at')) {
             Schema::table('cdn_files', function (Blueprint $table) {
-                $table->dropIndex(['del']);
-                $table->dropColumn(['del', 'deleted_at']);
+                $table->dropColumn('deleted_at');
             });
         }
     }

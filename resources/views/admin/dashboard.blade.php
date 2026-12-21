@@ -71,7 +71,7 @@
                 <tbody>
                 @foreach ($recent as $f)
                     <tr>
-                        <td class="break"><a href="{{ $store->url($f->path) }}" target="_blank" rel="noopener">{{ $f->path }}</a> @if ((int) $f->del === 1) <span class="badge lv-error" title="Web chính đã xoá {{ $f->deleted_at?->format('d/m/Y H:i') }}">Đã xoá</span>@endif</td>
+                        <td class="break"><a href="{{ $store->url($f->path) }}" target="_blank" rel="noopener">{{ $f->path }}</a> @if ($f->deleted_at) <span class="badge lv-error" title="Web chính đã xoá {{ $f->deleted_at->format('d/m/Y H:i') }}">Đã xoá</span>@endif</td>
                         <td class="break muted">{{ $f->original_name }}</td>
                         <td class="num">{{ Format::bytes($f->size) }}</td>
                         <td class="muted nowrap">{{ $f->uploaded_by }}</td>
