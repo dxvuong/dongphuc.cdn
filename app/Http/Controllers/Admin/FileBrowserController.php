@@ -125,8 +125,14 @@ class FileBrowserController extends Controller
 
         if ($q !== '') {
             try {
+                $like = '%'.addcslashes($q, '%_\\').'%';
                 $results = CdnFile::query()
-                    ->where('path', 'like', '%'.addcslashes($q, '%_\\').'%')
+                    ->where(function ($query) use ($q, $like) {
+                        $query->where('path', 'like', $like)->orWhere('table_name', 'like', $like);
+                        if (ctype_digit($q)) {
+                            $query->orWhere('table_id', (int) $q);
+                        }
+                    })
                     ->latest('updated_at')
                     ->paginate(50)
                     ->withQueryString();

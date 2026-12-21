@@ -102,9 +102,11 @@ Base URL: `https://cdn.tenmien.com/api`
 
 | Method & URL | Tham số | Ghi chú |
 |---|---|---|
-| `POST /files/upload` | `file` **hoặc** `content_base64`; `path` **hoặc** `dir` + `name`; `overwrite` (mặc định 1) | Không gửi `name` thì giữ tên file gốc. `content_base64` nhận được cả dạng `data:image/png;base64,...` |
-| `POST /files/upload-many` | `dir`, `files[]`, `names[]` (tùy chọn) | Upload nhiều file vào một thư mục |
-| `POST /files/chunk` | `upload_id`, `index` (từ 0), `total`, `file` (một phần), `path` **hoặc** `dir` + `name` (không gửi `name` thì lấy tên file gốc) | Gửi lần lượt từng phần. Phần cuối trả `completed: true`. Hỗ trợ sẵn tham số của Dropzone (`dzuuid`, `dzchunkindex`, `dztotalchunkcount`) |
+| `POST /files/upload` | `file` **hoặc** `content_base64`; `path` **hoặc** `dir` + `name`; `overwrite` (mặc định 1); `table_name`, `table_id` (tùy chọn) | Không gửi `name` thì giữ tên file gốc. `content_base64` nhận được cả dạng `data:image/png;base64,...` |
+| `POST /files/upload-many` | `dir`, `files[]`, `names[]` (tùy chọn); `table_name`, `table_ids[]` (tùy chọn) | Upload nhiều file vào một thư mục |
+| `POST /files/chunk` | `upload_id`, `index` (từ 0), `total`, `file` (một phần), `path` **hoặc** `dir` + `name` (không gửi `name` thì lấy tên file gốc); `table_name`, `table_id` (tùy chọn) | Gửi lần lượt từng phần. Phần cuối trả `completed: true`. Hỗ trợ sẵn tham số của Dropzone (`dzuuid`, `dzchunkindex`, `dztotalchunkcount`) |
+
+`table_name` / `table_id`: record nguồn bên web chính, vd `manhnguyen_tramdongphuc.don_hang_file_di_so_do` + `231`. Chỉ lưu vào `cdn_files` để tra cứu / đối soát, việc khớp file giữa 2 bên vẫn theo `path`.
 
 Response upload:
 ```json

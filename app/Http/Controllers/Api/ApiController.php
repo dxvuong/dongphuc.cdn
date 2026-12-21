@@ -49,6 +49,24 @@ abstract class ApiController extends Controller
         return $request->attributes->get('cdn_client');
     }
 
+    /**
+     * Record nguồn bên web chính (tùy chọn): table_name = "<database>.<table>", table_id = id record.
+     *
+     * @return array{table_name: string|null, table_id: int|null}
+     */
+    protected function source(Request $request, ?int $tableId = null): array
+    {
+        $request->validate([
+            'table_name' => ['nullable', 'string', 'max:191', 'regex:/^[A-Za-z0-9_$.\-]+$/'],
+            'table_id' => 'nullable|integer|min:0',
+        ]);
+
+        return [
+            'table_name' => $request->input('table_name') ?: null,
+            'table_id' => $tableId ?? ($request->filled('table_id') ? (int) $request->input('table_id') : null),
+        ];
+    }
+
     protected function maxKilobytes(): int
     {
         return config('cdn.max_size_mb') * 1024;

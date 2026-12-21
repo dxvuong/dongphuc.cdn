@@ -62,17 +62,21 @@ class FileStore
         ];
     }
 
-    /** Lưu file upload (multipart) đúng đường dẫn + tên. */
-    public function storeUploaded(UploadedFile $file, string $path, bool $overwrite, ?string $by = null): array
+    /**
+     * Lưu file upload (multipart) đúng đường dẫn + tên.
+     *
+     * @param  array{table_name?: string|null, table_id?: int|null}  $source  record nguồn bên web chính
+     */
+    public function storeUploaded(UploadedFile $file, string $path, bool $overwrite, ?string $by = null, array $source = []): array
     {
         $this->prepareTarget($path, $overwrite);
         $file->move(dirname($this->absolute($path)), basename($path));
 
-        return $this->finalize($path, $file->getClientOriginalName(), $by);
+        return $this->finalize($path, $file->getClientOriginalName(), $by, $source);
     }
 
     /** Lưu nội dung nhị phân (vd: ảnh base64 từ web chính). */
-    public function storeContent(string $content, string $path, bool $overwrite, ?string $by = null): array
+    public function storeContent(string $content, string $path, bool $overwrite, ?string $by = null, array $source = []): array
     {
         $this->prepareTarget($path, $overwrite);
 
@@ -80,16 +84,16 @@ class FileStore
             throw new RuntimeException("Không ghi được file {$path}.");
         }
 
-        return $this->finalize($path, basename($path), $by);
+        return $this->finalize($path, basename($path), $by, $source);
     }
 
     /** Chuyển một file tạm trên server (vd: file ghép từ các chunk) vào đúng chỗ. */
-    public function storeFromLocal(string $localFile, string $path, bool $overwrite, ?string $originalName = null, ?string $by = null): array
+    public function storeFromLocal(string $localFile, string $path, bool $overwrite, ?string $originalName = null, ?string $by = null, array $source = []): array
     {
         $this->prepareTarget($path, $overwrite);
         $this->moveFile($localFile, $this->absolute($path));
 
-        return $this->finalize($path, $originalName ?? basename($path), $by);
+        return $this->finalize($path, $originalName ?? basename($path), $by, $source);
     }
 
     public function delete(string $path): bool
@@ -138,7 +142,10 @@ class FileStore
         $record = $this->safely(fn () => CdnFile::query()->where('path_hash', CdnFile::hashPath($from))->first());
         $this->forget($from);
 
-        return $this->finalize($to, $record?->original_name ?? basename($to), $record?->uploaded_by);
+        return $this->finalize($to, $record?->original_name ?? basename($to), $record?->uploaded_by, [
+            'table_name' => $record?->table_name,
+            'table_id' => $record?->table_id,
+        ]);
     }
 
     public function copy(string $from, string $to, bool $overwrite, ?string $by = null): array
@@ -188,13 +195,19 @@ class FileStore
     }
 
     /** Ghi/ cập nhật bản ghi trong bảng cdn_files (bỏ qua nếu DB lỗi). */
-    public function record(string $path, ?string $originalName, ?string $by): void
+    public function record(string $path, ?string $originalName, ?string $by, array $source = []): void
     {
         $abs = $this->absolute($path);
 
+        // Chỉ ghi nguồn khi có gửi lên, không gửi thì giữ nguyên giá trị cũ
+        $sourceData = array_filter([
+            'table_name' => isset($source['table_name']) ? mb_substr((string) $source['table_name'], 0, 191) : null,
+            'table_id' => isset($source['table_id']) ? (int) $source['table_id'] : null,
+        ], fn ($v) => $v !== null && $v !== '');
+
         $this->safely(fn () => CdnFile::query()->updateOrCreate(
             ['path_hash' => CdnFile::hashPath($path)],
-            [
+            $sourceData + [
                 'path' => $path,
                 'size' => (int) @filesize($abs),
                 'mime' => File::mimeType($abs) ?: null,
@@ -288,10 +301,10 @@ class FileStore
         @unlink($fromAbs);
     }
 
-    private function finalize(string $path, ?string $originalName, ?string $by): array
+    private function finalize(string $path, ?string $originalName, ?string $by, array $source = []): array
     {
         @chmod($this->absolute($path), config('cdn.file_permission'));
-        $this->record($path, $originalName, $by);
+        $this->record($path, $originalName, $by, $source);
 
         return $this->info($path);
     }

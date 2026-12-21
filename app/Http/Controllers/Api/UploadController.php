@@ -16,27 +16,31 @@ class UploadController extends ApiController
      * - file: file upload (multipart)  HOẶC  content_base64: nội dung base64 (có thể kèm "data:image/png;base64,")
      * - path: "images/donhang/123/design/abc.jpg"  HOẶC  dir + name (không gửi name thì dùng tên file gốc)
      * - overwrite: 1/0 (mặc định 1)
+     * - table_name, table_id (tùy chọn): record nguồn bên web chính, vd manhnguyen_tramdongphuc.don_hang_file_di_so_do + 231
      */
     public function upload(Request $request): JsonResponse
     {
+        $source = $this->source($request);
+
         if ($request->hasFile('file')) {
             $request->validate(['file' => 'file|max:'.$this->maxKilobytes()]);
             $file = $request->file('file');
             $path = $this->targetPath($request, $file->getClientOriginalName());
 
-            return $this->ok(['file' => $this->store->storeUploaded($file, $path, $this->overwrite($request), $this->client($request))], 201);
+            return $this->ok(['file' => $this->store->storeUploaded($file, $path, $this->overwrite($request), $this->client($request), $source)], 201);
         }
 
         $request->validate(['content_base64' => 'required|string']);
         $content = $this->decodeBase64($request->input('content_base64'));
         $path = $this->targetPath($request);
 
-        return $this->ok(['file' => $this->store->storeContent($content, $path, $this->overwrite($request), $this->client($request))], 201);
+        return $this->ok(['file' => $this->store->storeContent($content, $path, $this->overwrite($request), $this->client($request), $source)], 201);
     }
 
     /**
      * POST /api/files/upload-many
      * - dir: thư mục đích, files[]: nhiều file, names[] (tùy chọn): tên tương ứng từng file
+     * - table_name, table_ids[] (tùy chọn): record nguồn tương ứng từng file
      */
     public function uploadMany(Request $request): JsonResponse
     {
@@ -46,7 +50,11 @@ class UploadController extends ApiController
             'files.*' => 'file|max:'.$this->maxKilobytes(),
             'names' => 'nullable|array',
             'names.*' => 'nullable|string',
+            'table_ids' => 'nullable|array',
+            'table_ids.*' => 'nullable|integer|min:0',
         ]);
+        $this->source($request);
+        $tableIds = $request->input('table_ids', []);
 
         $dir = CdnPath::dir($request->input('dir'));
         $this->assertPrefix($request, $dir, 'dir');
@@ -60,7 +68,8 @@ class UploadController extends ApiController
 
         $saved = [];
         foreach ($request->file('files') as $i => $file) {
-            $saved[] = $this->store->storeUploaded($file, $targets[$i], $this->overwrite($request), $this->client($request));
+            $tableId = isset($tableIds[$i]) && $tableIds[$i] !== '' ? (int) $tableIds[$i] : null;
+            $saved[] = $this->store->storeUploaded($file, $targets[$i], $this->overwrite($request), $this->client($request), $this->source($request, $tableId));
         }
 
         return $this->ok(['files' => $saved], 201);
@@ -73,6 +82,7 @@ class UploadController extends ApiController
      * - total (hoặc dztotalchunkcount): tổng số phần
      * - file: nội dung phần đó
      * - path  HOẶC  dir + name: đường dẫn file đích (không gửi name thì dùng tên file gốc của phần upload)
+     * - table_name, table_id (tùy chọn): record nguồn bên web chính, gửi kèm ở phần cuối (hoặc mọi phần)
      * Hỗ trợ sẵn tham số chunk của Dropzone.js.
      */
     public function chunk(Request $request): JsonResponse
@@ -91,6 +101,7 @@ class UploadController extends ApiController
         ]);
 
         $path = $this->targetPath($request, $request->file('file')->getClientOriginalName());
+        $source = $this->source($request);
         $overwrite = $this->overwrite($request);
 
         if (! $overwrite && $this->store->exists($path)) {
@@ -138,7 +149,7 @@ class UploadController extends ApiController
 
             $meta = json_decode((string) file_get_contents($metaFile), true) ?: [];
             $assembled = $this->assemble($chunkDir, $total);
-            $info = $this->store->storeFromLocal($assembled, $path, $overwrite, $meta['original_name'] ?? null, $this->client($request));
+            $info = $this->store->storeFromLocal($assembled, $path, $overwrite, $meta['original_name'] ?? null, $this->client($request), $source);
 
             return $this->ok(['completed' => true, 'file' => $info], 201);
         } finally {
