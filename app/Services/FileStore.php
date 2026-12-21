@@ -96,56 +96,60 @@ class FileStore
         return $this->finalize($path, $originalName ?? basename($path), $by, $source);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | CDN LUÔN GIỮ FILE: không có thao tác nào xoá file thật của người dùng,
+    | "xoá" chỉ ghi cdn_files.deleted_at.
+    | Riêng upload trùng đường dẫn + tên file thì ghi đè trực tiếp.
+    |--------------------------------------------------------------------------
+    */
+
+    /** Xoá mềm 1 file: chỉ ghi deleted_at, file thật vẫn giữ. */
     public function delete(string $path): bool
     {
-        $abs = $this->absolute($path);
-
-        if (! is_file($abs)) {
-            return false;
-        }
-
-        if (! @unlink($abs)) {
-            throw new RuntimeException("Không xóa được file {$path}.");
-        }
-
-        $this->forget($path);
-
-        return true;
+        return $this->markDeleted($path);
     }
 
-    /** Xóa cả thư mục, trả về số file đã xóa. */
+    /** Xoá mềm cả thư mục: ghi deleted_at cho mọi file bên trong, file thật vẫn giữ. Trả về số file. */
     public function deleteDirectory(string $dir): int
     {
-        $abs = $this->absolute($dir);
-
-        if (! is_dir($abs)) {
+        if (! $this->isDir($dir)) {
             return 0;
         }
 
-        $count = count(File::allFiles($abs, true));
-
-        if (! File::deleteDirectory($abs)) {
-            throw new RuntimeException("Không xóa được thư mục {$dir}.");
+        $count = 0;
+        foreach ($this->list($dir, true)['files'] as $file) {
+            if ($this->markDeleted($file['path'])) {
+                $count++;
+            }
         }
-
-        $this->safely(fn () => CdnFile::query()->where('path', 'like', addcslashes($dir, '%_\\').'/%')->delete());
 
         return $count;
     }
 
+    /**
+     * "Di chuyển" = copy sang đường dẫn mới + xoá mềm đường dẫn cũ.
+     * File ở đường dẫn cũ vẫn giữ trên ổ đĩa (link cũ vẫn mở được).
+     */
     public function move(string $from, string $to, bool $overwrite): array
     {
         $this->assertSource($from);
-        $this->prepareTarget($to, $overwrite);
-        $this->moveFile($this->absolute($from), $this->absolute($to));
 
         $record = $this->safely(fn () => CdnFile::query()->where('path_hash', CdnFile::hashPath($from))->first());
-        $this->forget($from);
 
-        return $this->finalize($to, $record?->original_name ?? basename($to), $record?->uploaded_by, [
+        $this->prepareTarget($to, $overwrite);
+        if (! @copy($this->absolute($from), $this->absolute($to))) {
+            throw new RuntimeException("Không copy được {$from} sang {$to}.");
+        }
+
+        $info = $this->finalize($to, $record?->original_name ?? basename($to), $record?->uploaded_by, [
             'table_name' => $record?->table_name,
             'table_id' => $record?->table_id,
         ]);
+
+        $this->markDeleted($from);
+
+        return $info;
     }
 
     public function copy(string $from, string $to, bool $overwrite, ?string $by = null): array
@@ -251,9 +255,10 @@ class FileStore
         return true;
     }
 
+    /** Đánh dấu bản ghi đã xoá (không xoá dòng trong DB). */
     public function forget(string $path): void
     {
-        $this->safely(fn () => CdnFile::query()->where('path_hash', CdnFile::hashPath($path))->delete());
+        $this->safely(fn () => CdnFile::query()->where('path_hash', CdnFile::hashPath($path))->whereNull('deleted_at')->update(['deleted_at' => now()]));
     }
 
     public function ensureDirectory(string $absDir): void

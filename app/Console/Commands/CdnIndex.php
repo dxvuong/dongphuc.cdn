@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\Finder;
 
-#[Signature('cdn:index {dir? : Chỉ quét thư mục này, vd images/donhang} {--prune : Xóa bản ghi của file không còn tồn tại}')]
+#[Signature('cdn:index {dir? : Chỉ quét thư mục này, vd images/donhang} {--prune : Đánh dấu deleted_at cho bản ghi của file không còn trên ổ đĩa}')]
 #[Description('Quét file trên ổ đĩa và ghi vào bảng cdn_files (dùng sau khi copy file cũ từ web chính sang)')]
 class CdnIndex extends Command
 {
@@ -56,13 +56,13 @@ class CdnIndex extends Command
 
         if ($this->option('prune')) {
             $removed = 0;
-            CdnFile::query()->select(['id', 'path'])->chunkById(1000, function ($rows) use ($root, &$removed) {
+            CdnFile::query()->whereNull('deleted_at')->select(['id', 'path'])->chunkById(1000, function ($rows) use ($root, &$removed) {
                 $missing = $rows->filter(fn ($r) => ! is_file($root.'/'.$r->path))->pluck('id');
                 if ($missing->isNotEmpty()) {
-                    $removed += CdnFile::query()->whereIn('id', $missing)->delete();
+                    $removed += CdnFile::query()->whereIn('id', $missing)->update(['deleted_at' => now()]);
                 }
             });
-            $this->info("Đã xóa {$removed} bản ghi của file không còn tồn tại.");
+            $this->info("Đã đánh dấu deleted_at cho {$removed} bản ghi của file không còn trên ổ đĩa (không xoá dòng trong DB).");
         }
 
         return self::SUCCESS;

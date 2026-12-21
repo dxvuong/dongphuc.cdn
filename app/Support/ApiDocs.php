@@ -97,7 +97,7 @@ final class ApiDocs
                     ],
                     [
                         'method' => 'POST', 'uri' => '/api/files/delete',
-                        'summary' => 'Xóa 1 hoặc nhiều file.',
+                        'summary' => 'Xoá mềm 1 hoặc nhiều file: chỉ ghi cdn_files.deleted_at, file thật vẫn giữ trên CDN.',
                         'params' => [['path', 'string', '1 file'], ['paths[]', 'string[]', 'Nhiều file']],
                         'example' => "curl -H 'X-Api-Key: KEY' -d path=images/donhang/123/design/abc.jpg {base}/api/files/delete",
                     ],
@@ -109,13 +109,13 @@ final class ApiDocs
                     ],
                     [
                         'method' => 'POST', 'uri' => '/api/files/delete-dir',
-                        'summary' => 'Xóa cả thư mục. Chỉ cho phép từ 3 cấp trở lên (vd images/donhang/123).',
+                        'summary' => 'Xoá mềm mọi file trong thư mục (ghi deleted_at, file thật vẫn giữ). Chỉ cho phép từ 3 cấp trở lên (vd images/donhang/123).',
                         'params' => [['dir', 'string', 'Thư mục cần xóa']],
                         'example' => "curl -H 'X-Api-Key: KEY' -d dir=images/donhang/123 {base}/api/files/delete-dir",
                     ],
                     [
                         'method' => 'POST', 'uri' => '/api/files/move',
-                        'summary' => 'Di chuyển / đổi tên file.',
+                        'summary' => 'Copy sang đường dẫn mới + xoá mềm đường dẫn cũ (file cũ vẫn giữ trên ổ đĩa).',
                         'params' => [['from', 'string', 'Đường dẫn cũ'], ['to', 'string', 'Đường dẫn mới'], ['overwrite', '0|1', 'Mặc định 1']],
                         'example' => "curl -H 'X-Api-Key: KEY' -d from=images/a.jpg -d to=images/b.jpg {base}/api/files/move",
                     ],

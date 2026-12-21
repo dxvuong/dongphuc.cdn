@@ -80,6 +80,15 @@ Lưu ý: `public/images` của web chính có lẫn hình giao diện (logo, ico
 
 ---
 
+## CDN luôn giữ file
+
+Không có thao tác nào xóa file thật của người dùng:
+- **Xóa** (`delete`, `delete-dir`, `mark-deleted`, `move`) chỉ ghi thời điểm vào `cdn_files.deleted_at`. File vẫn nằm nguyên trên ổ và link vẫn mở được.
+- **Upload trùng đường dẫn + tên file** (mặc định `overwrite=1`) thì ghi đè trực tiếp lên file cũ.
+- Chỉ có file tạm bị dọn: các phần upload chia nhỏ dở dang và file zip tạo ra để tải nhiều file (`download/zip`).
+
+---
+
 ## 2. Xác thực
 
 - **Web chính gọi server-to-server:** gửi header `X-Api-Key: <CDN_API_KEYS>` (hoặc `Authorization: Bearer <key>`). Có toàn quyền.
@@ -124,10 +133,10 @@ Response upload:
 | `POST /files/exists` | `paths[]` | Kiểm tra nhiều file một lần, thay cho `file_exists()` |
 | `GET /files/list` | `dir`, `recursive` (0/1) | Danh sách file và thư mục con |
 | `GET /files/download` | `path`, `name` (tùy chọn), `inline` (0/1) | Trả nội dung file (web chính lấy file về để xử lý) |
-| `POST /files/delete` | `path` hoặc `paths[]` | Xóa file |
+| `POST /files/delete` | `path` hoặc `paths[]` | Xóa mềm: chỉ ghi `deleted_at`, file thật vẫn giữ |
 | `POST /files/mark-deleted` | `path` hoặc `paths[]` | Web chính đã xóa file: ghi thời điểm xóa vào `cdn_files.deleted_at`, **không** xóa file thật |
-| `POST /files/delete-dir` | `dir` | Xóa cả thư mục. Chỉ cho phép từ 3 cấp trở lên, ví dụ `images/donhang/123` |
-| `POST /files/move` | `from`, `to`, `overwrite` | Di chuyển / đổi tên |
+| `POST /files/delete-dir` | `dir` | Xóa mềm mọi file trong thư mục (file thật vẫn giữ). Chỉ cho phép từ 3 cấp trở lên, ví dụ `images/donhang/123` |
+| `POST /files/move` | `from`, `to`, `overwrite` | Copy sang đường dẫn mới + xóa mềm đường dẫn cũ (file cũ vẫn giữ) |
 | `POST /files/copy` | `from`, `to`, `overwrite` | Sao chép |
 | `POST /files/zip` | `paths[]` **hoặc** `dir`; `name` | Nén file, trả `file.url` để người dùng tải. Tự xóa sau `CDN_ZIP_EXPIRE_HOURS` giờ |
 | `POST /tokens` | `dir`, `ttl` (giây, mặc định 3600), `overwrite` | Tạo token upload cho trình duyệt |
