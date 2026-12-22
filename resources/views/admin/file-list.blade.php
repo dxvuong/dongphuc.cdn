@@ -12,8 +12,23 @@
         <div class="card">
             <div class="toolbar">
                 @foreach (['all' => 'Tất cả', 'active' => 'Đang hoạt động', 'deleted' => 'Đã xoá'] as $key => $label)
-                    <a class="btn {{ $status === $key ? 'btn-primary' : '' }}" href="{{ route('admin.file-list', $key === 'all' ? [] : ['status' => $key]) }}">{{ $label }}</a>
+                    <a class="btn {{ $status === $key ? 'btn-primary' : '' }}" href="{{ route('admin.file-list', array_filter(['status' => $key === 'all' ? null : $key, 'q' => $q, 'per_page' => $perPage === $perPageDefault ? null : $perPage])) }}">{{ $label }}</a>
                 @endforeach
+                <form method="GET" action="{{ route('admin.file-list') }}" class="toolbar" style="margin: 0 0 0 8px;">
+                    @if ($status !== 'all')
+                        <input type="hidden" name="status" value="{{ $status }}">
+                    @endif
+                    <input type="search" name="q" value="{{ $q }}" placeholder="Tên file hoặc table_id" style="width: 240px;">
+                    <select name="per_page" onchange="this.form.submit()" title="Số file mỗi trang">
+                        @foreach ($perPageOptions as $n)
+                            <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }} / trang</option>
+                        @endforeach
+                    </select>
+                    <button class="btn btn-primary" type="submit">Tìm</button>
+                    @if ($q !== '')
+                        <a class="btn" href="{{ route('admin.file-list', array_filter(['status' => $status === 'all' ? null : $status, 'per_page' => $perPage === $perPageDefault ? null : $perPage])) }}">Xoá tìm</a>
+                    @endif
+                </form>
                 <span class="spacer"></span>
                 <span>Tổng file hiện có: <b>{{ number_format($counts['active'], 0, ',', '.') }}</b></span>
                 <span class="muted">·</span>
@@ -32,7 +47,7 @@
                             <th>Nguồn</th>
                             <th>table_name</th>
                             <th class="num">table_id</th>
-                            <th class="num">deleted_at</th>
+                            <th class="num">Ngày xoá</th>
                             <th class="num">Thời gian</th>
                         </tr>
                     </thead>
