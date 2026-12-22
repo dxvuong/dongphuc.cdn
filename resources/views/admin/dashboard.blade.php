@@ -39,6 +39,177 @@
         </div>
     </div>
 
+    @if ($charts)
+        <style>
+            .viz-root { --series-1: #257de0; --series-2: #f47230; --grid: #e9ecef; --hover: #f1f3f5; }
+            .chart-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-bottom: 18px; }
+            .chart-grid .card { margin-bottom: 0; }
+            .chart-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+            .chart-head h2 { margin: 0; }
+            .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+            .legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+            .legend .key-bar { width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); }
+            .legend .key-line { width: 14px; height: 2px; border-radius: 1px; background: var(--series-2); }
+            .chart { position: relative; height: 260px; }
+            .chart svg { display: block; overflow: visible; }
+            .chart text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+            .chart-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.08); white-space: nowrap; display: none; z-index: 2; }
+            .chart-tip b { display: block; margin-bottom: 2px; }
+            .chart-tip i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+            .chart-table summary { cursor: pointer; font-size: 12px; color: var(--muted); margin-top: 6px; }
+            .chart-table table { margin-top: 6px; font-size: 12px; }
+            .chart-table th, .chart-table td { padding: 4px 8px; }
+        </style>
+
+        <div class="chart-grid viz-root">
+            @foreach ([
+                ['key' => 'day', 'title' => 'File ghi nhận theo ngày', 'sub' => '30 ngày gần nhất', 'avg' => 'TB 7 ngày', 'col' => 'Ngày'],
+                ['key' => 'month', 'title' => 'File ghi nhận theo tháng', 'sub' => '12 tháng gần nhất', 'avg' => 'TB 3 tháng', 'col' => 'Tháng'],
+            ] as $c)
+                <div class="card">
+                    <div class="chart-head">
+                        <h2>{{ $c['title'] }}</h2>
+                        <span class="muted" style="font-size: 12px;">{{ $c['sub'] }}</span>
+                        <span class="spacer" style="flex: 1;"></span>
+                        <div class="legend">
+                            <span><i class="key-bar"></i>Số file</span>
+                            <span><i class="key-line"></i>{{ $c['avg'] }}</span>
+                        </div>
+                    </div>
+                    <div class="chart" data-chart="{{ $c['key'] }}" data-avg-label="{{ $c['avg'] }}" role="img" aria-label="{{ $c['title'] }}, {{ $c['sub'] }}"></div>
+                    <details class="chart-table">
+                        <summary>Xem bảng số liệu</summary>
+                        <table>
+                            <thead><tr><th>{{ $c['col'] }}</th><th class="num">Số file</th><th class="num">Dung lượng</th><th class="num">{{ $c['avg'] }}</th></tr></thead>
+                            <tbody>
+                            @foreach (array_reverse($charts[$c['key']]) as $row)
+                                <tr><td>{{ $row['full'] }}</td><td class="num">{{ number_format($row['count'], 0, ',', '.') }}</td><td class="num">{{ Format::bytes($row['size']) }}</td><td class="num">{{ number_format($row['avg'], 1, ',', '.') }}</td></tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </details>
+                </div>
+            @endforeach
+        </div>
+
+        <script>
+        (function () {
+            var DATA = @json($charts);
+            var NS = 'http://www.w3.org/2000/svg';
+            var fmtNum = function (n, d) { return Number(n).toLocaleString('vi-VN', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+            var fmtBytes = function (b) {
+                var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+                while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+                return fmtNum(b, i ? 1 : 0) + ' ' + u[i];
+            };
+            var el = function (tag, attrs, parent) {
+                var n = document.createElementNS(NS, tag);
+                for (var k in attrs) n.setAttribute(k, attrs[k]);
+                if (parent) parent.appendChild(n);
+                return n;
+            };
+            var niceMax = function (v) {
+                if (v <= 4) return 4;
+                var step = Math.pow(10, Math.floor(Math.log10(v / 4)));
+                var nice = [1, 2, 2.5, 5, 10].map(function (m) { return m * step; }).find(function (s) { return s * 4 >= v; });
+                return nice * 4;
+            };
+            var tickLabel = function (v, max) { return max >= 10000 ? fmtNum(v / 1000, v % 1000 ? 1 : 0) + 'K' : fmtNum(v); };
+
+            function draw(box) {
+                var rows = DATA[box.dataset.chart] || [];
+                var avgLabel = box.dataset.avgLabel;
+                box.innerHTML = '';
+                var W = box.clientWidth, H = box.clientHeight;
+                var m = { t: 10, r: 8, b: 24, l: 40 };
+                var pw = W - m.l - m.r, ph = H - m.t - m.b;
+                if (pw <= 0 || !rows.length) return;
+
+                var max = niceMax(Math.max.apply(null, rows.map(function (r) { return Math.max(r.count, r.avg); })));
+                var y = function (v) { return m.t + ph - v / max * ph; };
+                var band = pw / rows.length;
+                var cx = function (i) { return m.l + band * i + band / 2; };
+                var bw = Math.max(2, Math.min(24, band * 0.62));
+
+                var svg = el('svg', { width: W, height: H, 'aria-hidden': 'true' }, box);
+
+                // grid + trục y (4 khoảng, số tròn)
+                for (var t = 0; t <= 4; t++) {
+                    var v = max / 4 * t, yy = Math.round(y(v)) + 0.5;
+                    el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: t ? 'var(--grid)' : '#c9ced4', 'stroke-width': 1 }, svg);
+                    el('text', { x: m.l - 6, y: yy + 4, 'text-anchor': 'end' }, svg).textContent = tickLabel(v, max);
+                }
+
+                var hl = el('rect', { y: m.t, height: ph, width: band, fill: 'var(--hover)', visibility: 'hidden' }, svg);
+
+                // nhãn trục x: thưa bớt để không chồng chữ
+                var every = Math.max(1, Math.ceil(rows.length / Math.floor(pw / 46)));
+                rows.forEach(function (r, i) {
+                    if ((rows.length - 1 - i) % every === 0) {
+                        el('text', { x: cx(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = r.label;
+                    }
+                });
+
+                // cột: bo 4px ở đầu, vuông ở đáy
+                rows.forEach(function (r, i) {
+                    if (!r.count) return;
+                    var x0 = cx(i) - bw / 2, y0 = y(r.count), h = m.t + ph - y0, rr = Math.min(4, bw / 2, h);
+                    el('path', {
+                        d: 'M' + x0 + ',' + (m.t + ph) + 'V' + (y0 + rr) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + rr) + ',' + y0 +
+                           'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + y0 + ' ' + (x0 + bw) + ',' + (y0 + rr) + 'V' + (m.t + ph) + 'Z',
+                        fill: 'var(--series-1)'
+                    }, svg);
+                });
+
+                // đường trung bình (cùng trục với cột)
+                el('polyline', {
+                    points: rows.map(function (r, i) { return cx(i) + ',' + y(r.avg); }).join(' '),
+                    fill: 'none', stroke: 'var(--series-2)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+                }, svg);
+
+                var dot = el('circle', { r: 4.5, fill: 'var(--series-2)', stroke: 'var(--panel)', 'stroke-width': 2, visibility: 'hidden' }, svg);
+
+                // tooltip
+                var tip = document.createElement('div');
+                tip.className = 'chart-tip';
+                box.appendChild(tip);
+                var line = function (key, text) {
+                    var d = document.createElement('div'), k = document.createElement('i');
+                    k.className = key; d.appendChild(k); d.appendChild(document.createTextNode(text)); return d;
+                };
+
+                var hit = el('rect', { x: m.l, y: m.t, width: pw, height: ph + m.b, fill: 'transparent' }, svg);
+                var show = function (ev) {
+                    var rect = svg.getBoundingClientRect();
+                    var i = Math.max(0, Math.min(rows.length - 1, Math.floor((ev.clientX - rect.left - m.l) / band)));
+                    var r = rows[i];
+                    hl.setAttribute('x', m.l + band * i); hl.setAttribute('visibility', 'visible');
+                    dot.setAttribute('cx', cx(i)); dot.setAttribute('cy', y(r.avg)); dot.setAttribute('visibility', 'visible');
+                    tip.innerHTML = '';
+                    var b = document.createElement('b'); b.textContent = r.full; tip.appendChild(b);
+                    tip.appendChild(line('key-bar', fmtNum(r.count) + ' file · ' + fmtBytes(r.size)));
+                    tip.appendChild(line('key-line', avgLabel + ': ' + fmtNum(r.avg, 1)));
+                    tip.style.display = 'block';
+                    var left = cx(i) + 12;
+                    if (left + tip.offsetWidth > W) left = cx(i) - 12 - tip.offsetWidth;
+                    tip.style.left = left + 'px';
+                    tip.style.top = Math.max(0, Math.min(y(Math.max(r.count, r.avg)) - tip.offsetHeight / 2, H - tip.offsetHeight)) + 'px';
+                };
+                hit.addEventListener('mousemove', show);
+                hit.addEventListener('mouseleave', function () {
+                    tip.style.display = 'none'; hl.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden');
+                });
+            }
+
+            var boxes = document.querySelectorAll('.chart[data-chart]');
+            var drawAll = function () { boxes.forEach(draw); };
+            drawAll();
+            var timer;
+            window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(drawAll, 150); });
+        })();
+        </script>
+    @endif
+
     @if ($dbError)
         <div class="alert alert-warning">Không đọc được database: {{ \Illuminate\Support\Str::limit($dbError, 200) }}</div>
     @endif
