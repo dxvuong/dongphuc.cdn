@@ -97,7 +97,7 @@ class DashboardController extends Controller
             $date = $isDay ? $first->addDays($i) : $first->addMonths($i);
             $row = $rows->get($date->format($isDay ? 'Y-m-d' : 'Y-m'));
             $result[] = [
-                'label' => $date->format($isDay ? 'd/m' : 'm/Y'),
+                'label' => $date->format($isDay ? 'd' : 'm/y'), // nhãn ngắn để đủ chỗ: ngày chỉ hiện số ngày, tháng dạng 01/26
                 'full' => $date->format($isDay ? 'd/m/Y' : 'm/Y'),
                 'count' => (int) ($row->c ?? 0),
                 'size' => (int) ($row->s ?? 0),

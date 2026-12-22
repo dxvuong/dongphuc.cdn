@@ -42,7 +42,9 @@
     @if ($charts)
         <style>
             .viz-root { --series-1: #257de0; --series-2: #f47230; --grid: #e9ecef; --hover: #f1f3f5; }
-            .chart-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-bottom: 18px; }
+            .chart-grid { display: grid; gap: 14px; grid-template-columns: 7fr 5fr; margin-bottom: 18px; }
+            .chart-grid > .card { min-width: 0; }
+            @media (max-width: 1100px) { .chart-grid { grid-template-columns: 1fr; } }
             .chart-grid .card { margin-bottom: 0; }
             .chart-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
             .chart-head h2 { margin: 0; }
@@ -69,7 +71,7 @@
                 <div class="card">
                     <div class="chart-head">
                         <h2>{{ $c['title'] }}</h2>
-                        <span class="muted" style="font-size: 12px;">{{ $c['sub'] }}</span>
+                        <span class="muted" style="font-size: 12px;">{{ $c['sub'] }} ({{ $charts[$c['key']][0]['full'] ?? '' }} – {{ last($charts[$c['key']])['full'] ?? '' }})</span>
                         <span class="spacer" style="flex: 1;"></span>
                         <div class="legend">
                             <span><i class="key-bar"></i>Số file</span>
@@ -126,7 +128,7 @@
                 var rows = DATA[box.dataset.chart] || [];
                 box.innerHTML = '';
                 var W = box.clientWidth, H = box.clientHeight;
-                var m = { t: 10, r: 8, b: 24, l: 52 }, gap = 26;
+                var m = { t: 10, r: 4, b: 24, l: 46 }, gap = 26;
                 var pw = W - m.l - m.r, ph = H - m.t - m.b - gap;
                 if (pw <= 0 || !rows.length) return;
 
@@ -160,7 +162,11 @@
                 grid(p2, y2, maxSize, function (v) { return fmtNum(v / unit[1], v ? sizeDec : 0) + ' ' + unit[0]; });
 
                 // nhãn trục x (thưa bớt để không chồng chữ)
-                var every = Math.max(1, Math.ceil(rows.length / Math.floor(pw / 46)));
+                // đo độ rộng nhãn dài nhất thật sự để biết có hiện đủ hết nhãn được không
+                var probe = el('text', { x: -999, y: -999 }, svg);
+                var labelW = Math.max.apply(null, rows.map(function (r) { probe.textContent = r.label; return probe.getComputedTextLength(); })) + 2;
+                svg.removeChild(probe);
+                var every = Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor(pw / labelW))));
                 rows.forEach(function (r, i) {
                     if ((rows.length - 1 - i) % every === 0) {
                         el('text', { x: cx(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = r.label;
