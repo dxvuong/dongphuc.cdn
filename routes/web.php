@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ApiDocController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FileBrowserController;
+use App\Http\Controllers\Admin\FileListController;
 use App\Http\Controllers\Admin\LogController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,8 @@ Route::prefix('admin')->group(function () {
         Route::get('files', [FileBrowserController::class, 'index'])->name('admin.files');
         Route::get('files/search', [FileBrowserController::class, 'search'])->name('admin.files.search');
         Route::get('files/download', [FileBrowserController::class, 'download'])->name('admin.files.download');
+
+        Route::get('file-list', FileListController::class)->name('admin.file-list');
 
         Route::get('logs', [LogController::class, 'index'])->name('admin.logs');
         Route::get('logs/download', [LogController::class, 'download'])->name('admin.logs.download');

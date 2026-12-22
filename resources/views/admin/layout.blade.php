@@ -113,6 +113,7 @@
         <nav class="nav">
             <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Tổng quan</a>
             <a href="{{ route('admin.files') }}" class="{{ request()->routeIs('admin.files', 'admin.files.search') ? 'active' : '' }}">Thư mục &amp; file</a>
+            <a href="{{ route('admin.file-list') }}" class="{{ request()->routeIs('admin.file-list') ? 'active' : '' }}">Danh sách file</a>
             <a href="{{ route('admin.logs') }}" class="{{ request()->routeIs('admin.logs') ? 'active' : '' }}">Log</a>
             <a href="{{ route('admin.api') }}" class="{{ request()->routeIs('admin.api') ? 'active' : '' }}">Tài liệu API</a>
         </nav>
