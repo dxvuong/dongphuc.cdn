@@ -50,7 +50,7 @@
             .legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
             .legend .key-bar { width: 10px; height: 10px; border-radius: 2px; background: var(--series-1); }
             .legend .key-line { width: 14px; height: 2px; border-radius: 1px; background: var(--series-2); }
-            .chart { position: relative; height: 260px; }
+            .chart { position: relative; height: 320px; }
             .chart svg { display: block; overflow: visible; }
             .chart text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
             .chart-tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.08); white-space: nowrap; display: none; z-index: 2; }
@@ -63,8 +63,8 @@
 
         <div class="chart-grid viz-root">
             @foreach ([
-                ['key' => 'day', 'title' => 'File ghi nhận theo ngày', 'sub' => '30 ngày gần nhất', 'avg' => 'TB 7 ngày', 'col' => 'Ngày'],
-                ['key' => 'month', 'title' => 'File ghi nhận theo tháng', 'sub' => '12 tháng gần nhất', 'avg' => 'TB 3 tháng', 'col' => 'Tháng'],
+                ['key' => 'day', 'title' => 'File ghi nhận theo ngày', 'sub' => '30 ngày gần nhất', 'col' => 'Ngày'],
+                ['key' => 'month', 'title' => 'File ghi nhận theo tháng', 'sub' => '12 tháng gần nhất', 'col' => 'Tháng'],
             ] as $c)
                 <div class="card">
                     <div class="chart-head">
@@ -73,17 +73,17 @@
                         <span class="spacer" style="flex: 1;"></span>
                         <div class="legend">
                             <span><i class="key-bar"></i>Số file</span>
-                            <span><i class="key-line"></i>{{ $c['avg'] }}</span>
+                            <span><i class="key-line"></i>Tổng dung lượng</span>
                         </div>
                     </div>
-                    <div class="chart" data-chart="{{ $c['key'] }}" data-avg-label="{{ $c['avg'] }}" role="img" aria-label="{{ $c['title'] }}, {{ $c['sub'] }}"></div>
+                    <div class="chart" data-chart="{{ $c['key'] }}" role="img" aria-label="{{ $c['title'] }}, {{ $c['sub'] }}"></div>
                     <details class="chart-table">
                         <summary>Xem bảng số liệu</summary>
                         <table>
-                            <thead><tr><th>{{ $c['col'] }}</th><th class="num">Số file</th><th class="num">Dung lượng</th><th class="num">{{ $c['avg'] }}</th></tr></thead>
+                            <thead><tr><th>{{ $c['col'] }}</th><th class="num">Số file</th><th class="num">Dung lượng</th></tr></thead>
                             <tbody>
                             @foreach (array_reverse($charts[$c['key']]) as $row)
-                                <tr><td>{{ $row['full'] }}</td><td class="num">{{ number_format($row['count'], 0, ',', '.') }}</td><td class="num">{{ Format::bytes($row['size']) }}</td><td class="num">{{ number_format($row['avg'], 1, ',', '.') }}</td></tr>
+                                <tr><td>{{ $row['full'] }}</td><td class="num">{{ number_format($row['count'], 0, ',', '.') }}</td><td class="num">{{ Format::bytes($row['size']) }}</td></tr>
                             @endforeach
                             </tbody>
                         </table>
@@ -108,41 +108,58 @@
                 if (parent) parent.appendChild(n);
                 return n;
             };
-            var niceMax = function (v) {
-                if (v <= 4) return 4;
+            // giá trị lớn nhất "tròn" cho 4 khoảng chia trục
+            var niceMax = function (v, integer) {
+                if (v <= 0 || (integer && v <= 4)) return 4;
                 var step = Math.pow(10, Math.floor(Math.log10(v / 4)));
-                var nice = [1, 2, 2.5, 5, 10].map(function (m) { return m * step; }).find(function (s) { return s * 4 >= v; });
-                return nice * 4;
+                return [1, 2, 2.5, 5, 10].map(function (m) { return m * step; }).find(function (s) { return s * 4 >= v; }) * 4;
             };
-            var tickLabel = function (v, max) { return max >= 10000 ? fmtNum(v / 1000, v % 1000 ? 1 : 0) + 'K' : fmtNum(v); };
+            // một kiểu nhãn cho cả trục
+            var countTick = function (v, max) { return max >= 10000 ? fmtNum(v / 1000, v % 1000 ? 1 : 0) + 'K' : fmtNum(v); };
+            var sizeUnit = function (max) {
+                var u = [['B', 1], ['KB', 1024], ['MB', 1048576], ['GB', 1073741824], ['TB', 1099511627776]], i = 0;
+                while (i < u.length - 1 && max >= u[i + 1][1]) i++;
+                return u[i];
+            };
 
             function draw(box) {
                 var rows = DATA[box.dataset.chart] || [];
-                var avgLabel = box.dataset.avgLabel;
                 box.innerHTML = '';
                 var W = box.clientWidth, H = box.clientHeight;
-                var m = { t: 10, r: 8, b: 24, l: 40 };
-                var pw = W - m.l - m.r, ph = H - m.t - m.b;
+                var m = { t: 10, r: 8, b: 24, l: 52 }, gap = 26;
+                var pw = W - m.l - m.r, ph = H - m.t - m.b - gap;
                 if (pw <= 0 || !rows.length) return;
 
-                var max = niceMax(Math.max.apply(null, rows.map(function (r) { return Math.max(r.count, r.avg); })));
-                var y = function (v) { return m.t + ph - v / max * ph; };
+                // tầng trên: cột số file - tầng dưới: đường tổng dung lượng (cùng trục ngày/tháng, mỗi tầng 1 trục y riêng)
+                var p1 = { top: m.t, h: Math.round(ph * 0.55) };
+                var p2 = { top: m.t + p1.h + gap, h: ph - p1.h };
+
+                var maxCount = niceMax(Math.max.apply(null, rows.map(function (r) { return r.count; })), true);
+                var unit = sizeUnit(Math.max.apply(null, rows.map(function (r) { return r.size; })));
+                var maxSize = niceMax(Math.max.apply(null, rows.map(function (r) { return r.size; })) / unit[1]) * unit[1];
+                var y1 = function (v) { return p1.top + p1.h - v / maxCount * p1.h; };
+                var y2 = function (v) { return p2.top + p2.h - v / maxSize * p2.h; };
                 var band = pw / rows.length;
                 var cx = function (i) { return m.l + band * i + band / 2; };
                 var bw = Math.max(2, Math.min(24, band * 0.62));
 
                 var svg = el('svg', { width: W, height: H, 'aria-hidden': 'true' }, box);
 
-                // grid + trục y (4 khoảng, số tròn)
-                for (var t = 0; t <= 4; t++) {
-                    var v = max / 4 * t, yy = Math.round(y(v)) + 0.5;
-                    el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: t ? 'var(--grid)' : '#c9ced4', 'stroke-width': 1 }, svg);
-                    el('text', { x: m.l - 6, y: yy + 4, 'text-anchor': 'end' }, svg).textContent = tickLabel(v, max);
-                }
+                var hl1 = el('rect', { y: p1.top, height: p1.h, width: band, fill: 'var(--hover)', visibility: 'hidden' }, svg);
+                var hl2 = el('rect', { y: p2.top, height: p2.h, width: band, fill: 'var(--hover)', visibility: 'hidden' }, svg);
 
-                var hl = el('rect', { y: m.t, height: ph, width: band, fill: 'var(--hover)', visibility: 'hidden' }, svg);
+                var grid = function (panel, y, max, label) {
+                    for (var t = 0; t <= 4; t++) {
+                        var v = max / 4 * t, yy = Math.round(y(v)) + 0.5;
+                        el('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: t ? 'var(--grid)' : '#c9ced4', 'stroke-width': 1 }, svg);
+                        el('text', { x: m.l - 6, y: yy + 4, 'text-anchor': 'end' }, svg).textContent = label(v);
+                    }
+                };
+                grid(p1, y1, maxCount, function (v) { return countTick(v, maxCount); });
+                var sizeDec = (maxSize / unit[1] / 4) % 1 ? (maxSize / unit[1] / 4 < 0.1 ? 2 : 1) : 0;
+                grid(p2, y2, maxSize, function (v) { return fmtNum(v / unit[1], v ? sizeDec : 0) + ' ' + unit[0]; });
 
-                // nhãn trục x: thưa bớt để không chồng chữ
+                // nhãn trục x (thưa bớt để không chồng chữ)
                 var every = Math.max(1, Math.ceil(rows.length / Math.floor(pw / 46)));
                 rows.forEach(function (r, i) {
                     if ((rows.length - 1 - i) % every === 0) {
@@ -150,23 +167,22 @@
                     }
                 });
 
-                // cột: bo 4px ở đầu, vuông ở đáy
+                // cột số file: bo 4px ở đầu, vuông ở đáy
                 rows.forEach(function (r, i) {
                     if (!r.count) return;
-                    var x0 = cx(i) - bw / 2, y0 = y(r.count), h = m.t + ph - y0, rr = Math.min(4, bw / 2, h);
+                    var x0 = cx(i) - bw / 2, y0 = y1(r.count), base = p1.top + p1.h, rr = Math.min(4, bw / 2, base - y0);
                     el('path', {
-                        d: 'M' + x0 + ',' + (m.t + ph) + 'V' + (y0 + rr) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + rr) + ',' + y0 +
-                           'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + y0 + ' ' + (x0 + bw) + ',' + (y0 + rr) + 'V' + (m.t + ph) + 'Z',
+                        d: 'M' + x0 + ',' + base + 'V' + (y0 + rr) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + rr) + ',' + y0 +
+                           'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + y0 + ' ' + (x0 + bw) + ',' + (y0 + rr) + 'V' + base + 'Z',
                         fill: 'var(--series-1)'
                     }, svg);
                 });
 
-                // đường trung bình (cùng trục với cột)
+                // đường tổng dung lượng
                 el('polyline', {
-                    points: rows.map(function (r, i) { return cx(i) + ',' + y(r.avg); }).join(' '),
+                    points: rows.map(function (r, i) { return cx(i) + ',' + y2(r.size); }).join(' '),
                     fill: 'none', stroke: 'var(--series-2)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
                 }, svg);
-
                 var dot = el('circle', { r: 4.5, fill: 'var(--series-2)', stroke: 'var(--panel)', 'stroke-width': 2, visibility: 'hidden' }, svg);
 
                 // tooltip
@@ -178,26 +194,27 @@
                     k.className = key; d.appendChild(k); d.appendChild(document.createTextNode(text)); return d;
                 };
 
-                var hit = el('rect', { x: m.l, y: m.t, width: pw, height: ph + m.b, fill: 'transparent' }, svg);
-                var show = function (ev) {
+                var hit = el('rect', { x: m.l, y: 0, width: pw, height: H, fill: 'transparent' }, svg);
+                hit.addEventListener('mousemove', function (ev) {
                     var rect = svg.getBoundingClientRect();
                     var i = Math.max(0, Math.min(rows.length - 1, Math.floor((ev.clientX - rect.left - m.l) / band)));
-                    var r = rows[i];
-                    hl.setAttribute('x', m.l + band * i); hl.setAttribute('visibility', 'visible');
-                    dot.setAttribute('cx', cx(i)); dot.setAttribute('cy', y(r.avg)); dot.setAttribute('visibility', 'visible');
+                    var r = rows[i], x = m.l + band * i;
+                    hl1.setAttribute('x', x); hl1.setAttribute('visibility', 'visible');
+                    hl2.setAttribute('x', x); hl2.setAttribute('visibility', 'visible');
+                    dot.setAttribute('cx', cx(i)); dot.setAttribute('cy', y2(r.size)); dot.setAttribute('visibility', 'visible');
                     tip.innerHTML = '';
                     var b = document.createElement('b'); b.textContent = r.full; tip.appendChild(b);
-                    tip.appendChild(line('key-bar', fmtNum(r.count) + ' file · ' + fmtBytes(r.size)));
-                    tip.appendChild(line('key-line', avgLabel + ': ' + fmtNum(r.avg, 1)));
+                    tip.appendChild(line('key-bar', fmtNum(r.count) + ' file'));
+                    tip.appendChild(line('key-line', fmtBytes(r.size)));
                     tip.style.display = 'block';
                     var left = cx(i) + 12;
                     if (left + tip.offsetWidth > W) left = cx(i) - 12 - tip.offsetWidth;
                     tip.style.left = left + 'px';
-                    tip.style.top = Math.max(0, Math.min(y(Math.max(r.count, r.avg)) - tip.offsetHeight / 2, H - tip.offsetHeight)) + 'px';
-                };
-                hit.addEventListener('mousemove', show);
+                    tip.style.top = Math.max(0, Math.min(ev.clientY - rect.top - tip.offsetHeight / 2, H - tip.offsetHeight)) + 'px';
+                });
                 hit.addEventListener('mouseleave', function () {
-                    tip.style.display = 'none'; hl.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden');
+                    tip.style.display = 'none';
+                    [hl1, hl2, dot].forEach(function (n) { n.setAttribute('visibility', 'hidden'); });
                 });
             }
 

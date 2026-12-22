@@ -32,8 +32,8 @@ class DashboardController extends Controller
             ];
             $recent = CdnFile::query()->latest('updated_at')->limit(15)->get();
             $charts = [
-                'day' => $this->chartData('day', 30, 7),
-                'month' => $this->chartData('month', 12, 3),
+                'day' => $this->chartData('day', 30),
+                'month' => $this->chartData('month', 12),
             ];
         } catch (Throwable $e) {
             $dbError = $e->getMessage();
@@ -66,18 +66,17 @@ class DashboardController extends Controller
     }
 
     /**
-     * Số file ghi nhận (theo created_at, gồm cả file web chính đã xoá) theo ngày / tháng.
-     * Kèm trung bình động $avgWindow kỳ (tính cả các kỳ trước khoảng hiển thị để điểm đầu đúng).
+     * Số file và tổng dung lượng ghi nhận (theo created_at, gồm cả file web chính đã xoá) theo ngày / tháng.
      *
-     * @return array<int, array{label: string, count: int, size: int, avg: float}>
+     * @return array<int, array{label: string, full: string, count: int, size: int}>
      */
-    private function chartData(string $unit, int $periods, int $avgWindow): array
+    private function chartData(string $unit, int $periods): array
     {
         $now = CarbonImmutable::now();
         $isDay = $unit === 'day';
         $first = $isDay
-            ? $now->startOfDay()->subDays($periods + $avgWindow - 2)
-            : $now->startOfMonth()->subMonths($periods + $avgWindow - 2);
+            ? $now->startOfDay()->subDays($periods - 1)
+            : $now->startOfMonth()->subMonths($periods - 1);
 
         $driver = DB::connection()->getDriverName();
         $key = match (true) {
@@ -93,22 +92,16 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('k');
 
-        $all = [];
-        for ($i = 0, $total = $periods + $avgWindow - 1; $i < $total; $i++) {
+        $result = [];
+        for ($i = 0; $i < $periods; $i++) {
             $date = $isDay ? $first->addDays($i) : $first->addMonths($i);
             $row = $rows->get($date->format($isDay ? 'Y-m-d' : 'Y-m'));
-            $all[] = [
+            $result[] = [
                 'label' => $date->format($isDay ? 'd/m' : 'm/Y'),
                 'full' => $date->format($isDay ? 'd/m/Y' : 'm/Y'),
                 'count' => (int) ($row->c ?? 0),
                 'size' => (int) ($row->s ?? 0),
             ];
-        }
-
-        $result = [];
-        for ($i = $avgWindow - 1; $i < count($all); $i++) {
-            $window = array_slice($all, $i - $avgWindow + 1, $avgWindow);
-            $result[] = $all[$i] + ['avg' => round(array_sum(array_column($window, 'count')) / $avgWindow, 1)];
         }
 
         return $result;
