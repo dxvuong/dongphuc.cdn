@@ -10,22 +10,28 @@
         <div class="alert alert-warning">Không đọc được database: {{ \Illuminate\Support\Str::limit($dbError, 200) }}</div>
     @else
         <div class="card">
+            <style>
+                .input-date { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; background: #fff; }
+            </style>
             <div class="toolbar">
                 @foreach (['all' => 'Tất cả', 'active' => 'Đang hoạt động', 'deleted' => 'Đã xoá'] as $key => $label)
-                    <a class="btn {{ $status === $key ? 'btn-primary' : '' }}" href="{{ route('admin.file-list', array_filter(['status' => $key === 'all' ? null : $key, 'q' => $q, 'per_page' => $perPage === $perPageDefault ? null : $perPage])) }}">{{ $label }}</a>
+                    <a class="btn {{ $status === $key ? 'btn-primary' : '' }}" href="{{ route('admin.file-list', array_filter(['status' => $key === 'all' ? null : $key, 'q' => $q, 'per_page' => $perPage === $perPageDefault ? null : $perPage]) + ($macDinhNgay ? [] : ['tu_ngay' => $tuNgay ?? '', 'den_ngay' => $denNgay ?? ''])) }}">{{ $label }}</a>
                 @endforeach
                 <form method="GET" action="{{ route('admin.file-list') }}" class="toolbar" style="margin: 0 0 0 8px;">
                     @if ($status !== 'all')
                         <input type="hidden" name="status" value="{{ $status }}">
                     @endif
                     <input type="search" name="q" value="{{ $q }}" placeholder="Tên file hoặc table_id" style="width: 240px;">
+                    <input type="date" name="tu_ngay" value="{{ $tuNgay }}" title="Từ ngày" class="input-date">
+                    <span class="muted">–</span>
+                    <input type="date" name="den_ngay" value="{{ $denNgay }}" title="Đến ngày" class="input-date">
                     <select name="per_page" onchange="this.form.submit()" title="Số file mỗi trang">
                         @foreach ($perPageOptions as $n)
                             <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }} / trang</option>
                         @endforeach
                     </select>
                     <button class="btn btn-primary" type="submit">Tìm</button>
-                    @if ($q !== '')
+                    @if ($q !== '' || ! $macDinhNgay)
                         <a class="btn" href="{{ route('admin.file-list', array_filter(['status' => $status === 'all' ? null : $status, 'per_page' => $perPage === $perPageDefault ? null : $perPage])) }}">Xoá tìm</a>
                     @endif
                 </form>
